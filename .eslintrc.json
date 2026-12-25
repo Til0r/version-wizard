@@ -18,7 +18,6 @@
     ],
     "rules": {
         "@typescript-eslint/naming-convention": "off",
-        "@typescript-eslint/semi": "warn",
         "curly": "off",
         "eqeqeq": "warn",
         "no-throw-literal": "warn",

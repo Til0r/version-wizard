@@ -1,7 +1,7 @@
 {
   "name": "version-wizard",
   "displayName": "Version Wizard",
-  "description": "Streamline your frontend project management with Version Wizard, the essential extension that simplifies tagging and building new versions effortlessly.",
+  "description": "Bump, build, commit, tag and push npm, pnpm and Yarn projects from the VS Code Explorer.",
   "version": "1.5.0",
   "publisher": "til0r",
   "repository": {
@@ -12,17 +12,20 @@
     "url": "https://github.com/Til0r/version-wizard/issues"
   },
   "engines": {
-    "vscode": "^1.81.0"
+    "vscode": "^1.90.0"
   },
   "author": {
     "name": "til0r"
   },
   "categories": [
+    "SCM Providers",
     "Other"
   ],
   "license": "MIT",
   "icon": "resources/icon.png",
   "keywords": [
+    "release",
+    "semver",
     "tag",
     "version",
     "npm",
@@ -33,15 +36,6 @@
   "main": "out/extension.js",
   "pricing": "Free",
   "contributes": {
-    "viewsContainers": {
-      "panel": [
-        {
-          "id": "version-wizard",
-          "title": "Version Wizard",
-          "icon": "resources/icon.svg"
-        }
-      ]
-    },
     "views": {
       "explorer": [
         {
@@ -50,25 +44,45 @@
         }
       ]
     },
+    "viewsWelcome": [
+      {
+        "view": "version-wizard",
+        "contents": "No releasable project found.\nVersion Wizard needs a folder with a package.json that has a version, plus a lockfile (package-lock.json, pnpm-lock.yaml or yarn.lock).\n[Refresh](command:version-wizard.refresh)"
+      }
+    ],
     "commands": [
       {
         "command": "version-wizard.command",
-        "title": "Run Script",
-        "icon": "$(run)"
+        "title": "Release a New Version",
+        "category": "Version Wizard",
+        "icon": "$(rocket)"
       },
       {
         "command": "version-wizard.refresh",
         "title": "Refresh",
+        "category": "Version Wizard",
         "icon": "$(refresh)"
       },
       {
         "command": "version-wizard.reset-preid-state",
-        "title": "Reset Preid List State",
-        "icon": "$(notifications-clear-all)"
+        "title": "Reset Pre-release Identifiers",
+        "category": "Version Wizard",
+        "icon": "$(clear-all)"
+      },
+      {
+        "command": "version-wizard.ai.release",
+        "title": "Release with AI Suggestion",
+        "category": "Version Wizard",
+        "icon": "$(sparkle)"
       }
     ],
     "menus": {
       "view/title": [
+        {
+          "command": "version-wizard.ai.release",
+          "when": "view == version-wizard && config.versionWizard.ai.enabled",
+          "group": "navigation@0"
+        },
         {
           "command": "version-wizard.refresh",
           "when": "view == version-wizard",
@@ -83,47 +97,111 @@
       "view/item/context": [
         {
           "command": "version-wizard.command",
-          "when": "view == version-wizard && viewItem == versionWizardTreeItem",
+          "when": "view == version-wizard && viewItem == bump",
           "group": "inline"
         }
+      ],
+      "commandPalette": [
+        {
+          "command": "version-wizard.ai.release",
+          "when": "config.versionWizard.ai.enabled"
+        }
       ]
-    }
+    },
+    "configuration": {
+      "title": "Version Wizard",
+      "properties": {
+        "versionWizard.confirmBeforeRelease": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show a summary and ask for confirmation before changing, committing and pushing anything. It is shown anyway if AI release notes were requested but none arrived."
+        },
+        "versionWizard.ai.enabled": {
+          "type": "boolean",
+          "default": false,
+          "order": 10,
+          "markdownDescription": "Get help from a language model available in VS Code, such as GitHub Copilot. The model receives **commit subjects and file names** since the last tag, **including uncommitted and untracked files**. File contents and diffs are not sent."
+        },
+        "versionWizard.ai.suggestBump": {
+          "type": "boolean",
+          "default": true,
+          "order": 11,
+          "description": "When you choose the release type from a list, mark the one the model suggests and why. It is never selected for you."
+        },
+        "versionWizard.ai.releaseNotes": {
+          "type": "boolean",
+          "default": true,
+          "order": 12,
+          "description": "Draft release notes, let you edit them, and add them to the release commit above the recap."
+        },
+        "versionWizard.ai.language": {
+          "type": "string",
+          "default": "English",
+          "order": 13,
+          "description": "Language of the release notes, for example English or Italian."
+        },
+        "versionWizard.ai.instructions": {
+          "type": "string",
+          "default": "",
+          "order": 14,
+          "editPresentation": "multilineText",
+          "description": "Extra instructions for the release notes, for example to group features and fixes."
+        },
+        "versionWizard.ai.modelFamily": {
+          "type": "string",
+          "default": "",
+          "order": 15,
+          "description": "Preferred model family, for example gpt-4o. Leave empty to use the first available model."
+        }
+      }
+    },
+    "taskDefinitions": [
+      {
+        "type": "version-wizard",
+        "required": [
+          "step",
+          "cwd"
+        ],
+        "properties": {
+          "step": {
+            "type": "string"
+          },
+          "cwd": {
+            "type": "string"
+          }
+        }
+      }
+    ]
   },
   "scripts": {
     "vscode:prepublish": "npm run compile",
-    "compile": "tsc -p ./ && auto-changelog",
+    "clean": "node -e \"require('fs').rmSync('out', { recursive: true, force: true })\"",
+    "compile": "npm run clean && tsc -p ./",
     "watch": "tsc -watch -p ./",
-    "pretest": "npm run compile && npm run lint",
-    "compile-tests": "tsc -p . --outDir out",
-    "watch-tests": "tsc -p . -w --outDir out",
     "lint": "eslint src --ext ts",
-    "test": "node ./out/test/runTest.js"
+    "test": "npm run compile && npm run lint && node --test out/test/core.test.js",
+    "test:vscode": "npm run compile && node out/test/runTest.js",
+    "changelog": "npx --yes auto-changelog",
+    "package": "npx --yes @vscode/vsce package",
+    "prepare": "husky"
+  },
+  "dependencies": {
+    "semver": "^7.6.0"
   },
   "devDependencies": {
-    "@types/mocha": "^10.0.1",
-    "@types/node": "16.x",
-    "@types/vscode": "^1.81.0",
-    "@typescript-eslint/eslint-plugin": "^6.13.1",
-    "@typescript-eslint/parser": "^6.13.1",
-    "@vscode/test-electron": "^2.3.4",
-    "eslint": "^8.54.0",
-    "glob": "^10.3.3",
-    "mocha": "^10.2.0",
-    "ts-loader": "^9.4.4",
-    "typescript": "^5.1.6",
-    "husky": "^8.0.0"
+    "@types/node": "^18.19.0",
+    "@types/semver": "^7.5.0",
+    "@types/vscode": "~1.90.0",
+    "@typescript-eslint/eslint-plugin": "^8.77.0",
+    "@typescript-eslint/parser": "^8.77.0",
+    "@vscode/test-electron": "^3.1.0",
+    "eslint": "^8.57.0",
+    "husky": "^9.1.0",
+    "lint-staged": "^15.2.10",
+    "prettier": "^3.1.0",
+    "typescript": "^5.6.0"
   },
   "homepage": "https://github.com/Til0r/version-wizard/blob/master/README.md",
-  "dependencies": {
-    "husky": "^8.0.3",
-    "lint-staged": "^15.2.10",
-    "prettier": "^3.1.0"
-  },
-  "husky": {
-    "hooks": {
-      "pre-commit": "lint-staged"
-    }
-  },
   "lint-staged": {
     "src/**/*.{js,ts,json}": [
       "prettier --write"

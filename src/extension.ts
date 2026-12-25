@@ -1,132 +1,69 @@
-import { ExtensionContext, TreeItemCollapsibleState, WorkspaceFolder, commands, window, workspace } from 'vscode';
-import { VersionWizardScriptsCommandConstant } from './constants/vw-scripts-command.constant';
-import { VersionWizardTreeItem } from './items/vw.tree-item';
-import {
-  VersionWizardNodeProvider,
-  getPackageManager,
-  getPackageManagerList,
-} from './vw-node-provider';
-import { VersionWizardWQuickPick } from './vw-quickpick';
+import { commands, ExtensionContext, RelativePattern, window, workspace } from 'vscode';
+import { LOCKFILES } from './core/vw-package-manager';
+import { PreidState } from './vw-preid-state';
+import { releaseFlow } from './vw-release-flow';
+import { runAsTask } from './vw-task-runner';
+import { findProjects, Node, VersionWizardTreeProvider } from './vw-tree-provider';
 
 export function activate(context: ExtensionContext) {
-  const rootPath = workspace.workspaceFolders?.[0]?.uri.fsPath || '.';
+  const preids = new PreidState(context);
+  const provider = new VersionWizardTreeProvider(context.extensionUri, preids);
+  const view = window.createTreeView('version-wizard', { treeDataProvider: provider });
 
-  const versionWizardNodeProvider = new VersionWizardNodeProvider(rootPath);
-  window.registerTreeDataProvider('version-wizard', versionWizardNodeProvider);
+  // With a single project there is no folder row, so its version goes in the view header.
+  const refresh = () => {
+    const projects = findProjects();
 
-  commands.registerCommand(
-    'version-wizard.command',
-    (task: VersionWizardTreeItem | string, cwd?: string) => {
-      if (task instanceof VersionWizardTreeItem) {
-        const resolvedCwd = cwd || getCwdFromTask(task);
-
-        if (!resolvedCwd) {
-          window.showErrorMessage('Unable to resolve workspace folder for this command.');
-          return;
-        }
-
-        commands.executeCommand('version-wizard.openQuickPick', { task, cwd: resolvedCwd });
-        return;
-      }
-
-      if (typeof task === 'string' && cwd) {
-        const command = getCommandFromLabel(task, cwd);
-
-        if (!command) {
-          window.showErrorMessage(`Unknown version task: "${task}".`);
-          return;
-        }
-
-        const syntheticTask = new VersionWizardTreeItem(task, TreeItemCollapsibleState.None, `${task}.svg`, {
-          title: 'Run scripts',
-          command: 'version-wizard.command',
-          arguments: [task, cwd],
-        }, command);
-
-        commands.executeCommand('version-wizard.openQuickPick', {
-          task: syntheticTask,
-          cwd,
-        });
-      }
-    },
-  );
-
-  commands.registerCommand('version-wizard.refresh', () => versionWizardNodeProvider.refresh());
-
-  commands.registerCommand('version-wizard.reset-preid-state', () => {
-    context.globalState.update(`version-wizard.${VersionWizardScriptsCommandConstant.PREID}`, [
-      'rc',
-    ]);
-  });
-
-  commands.registerCommand('version-wizard.openQuickPick', VersionWizardWQuickPick(context));
-
-  if (!workspace.workspaceFolders?.length)
-    initWatchChangeFiles(context, versionWizardNodeProvider, rootPath);
-  else
-    (workspace.workspaceFolders as WorkspaceFolder[]).forEach((folder) => {
-      initWatchChangeFiles(context, versionWizardNodeProvider, folder.uri.fsPath);
-    });
-}
-
-function initWatchChangeFiles(
-  context: ExtensionContext,
-  versionWizardNodeProvider: VersionWizardNodeProvider,
-  rootPath: string,
-) {
-  const watchChangeFiles = workspace.createFileSystemWatcher(rootPath + '/[^.]*');
-
-  const checkIfPackageManagerChanged = (fsPath: string) => {
-    if (getPackageManagerList.some((item) => fsPath.includes(item)))
-      versionWizardNodeProvider.refresh();
+    view.description =
+      projects.length === 1 ? `${projects[0].version} · ${projects[0].manager}` : undefined;
+    provider.refresh();
   };
 
-  watchChangeFiles.onDidChange((uri) => {
-    checkIfPackageManagerChanged(uri.fsPath);
-  });
+  let watchers = watchProjects(refresh);
 
-  watchChangeFiles.onDidCreate((uri) => {
-    checkIfPackageManagerChanged(uri.fsPath);
-  });
+  context.subscriptions.push(
+    view,
+    { dispose: () => watchers.forEach((watcher) => watcher.dispose()) },
+    workspace.onDidChangeWorkspaceFolders(() => {
+      watchers.forEach((watcher) => watcher.dispose());
+      watchers = watchProjects(refresh);
+      refresh();
+    }),
+    commands.registerCommand('version-wizard.command', async (node?: Node) => {
+      // From the tree the node says what to release. From the Command Palette we ask.
+      await releaseFlow(preids, node?.project.cwd, node?.kind === 'bump' ? node.type : undefined);
+      refresh();
+    }),
+    // The same flow without a preset type, so the list with the suggestion is shown.
+    commands.registerCommand('version-wizard.ai.release', async () => {
+      await releaseFlow(preids);
+      refresh();
+    }),
+    commands.registerCommand('version-wizard.refresh', refresh),
+    commands.registerCommand('version-wizard.reset-preid-state', async () => {
+      await preids.reset();
+      refresh();
+    }),
+  );
 
-  watchChangeFiles.onDidDelete((uri) => {
-    checkIfPackageManagerChanged(uri.fsPath);
-  });
+  refresh();
 
-  context.subscriptions.push(watchChangeFiles);
+  // Exposed for the extension host tests.
+  return { provider, view, runAsTask };
+}
+
+function watchProjects(onChange: () => void) {
+  const files = ['package.json', ...LOCKFILES.map(([file]) => file)].join(',');
+
+  return (workspace.workspaceFolders ?? []).map((folder) => {
+    const watcher = workspace.createFileSystemWatcher(new RelativePattern(folder, `{${files}}`));
+
+    watcher.onDidChange(onChange);
+    watcher.onDidCreate(onChange);
+    watcher.onDidDelete(onChange);
+
+    return watcher;
+  });
 }
 
 export function deactivate() {}
-
-function getCwdFromTask(task: VersionWizardTreeItem): string | undefined {
-  const args = task.command?.arguments;
-
-  if (!args?.length) return undefined;
-
-  const cwdCandidate = args.at(-1);
-
-  return typeof cwdCandidate === 'string' ? cwdCandidate : undefined;
-}
-
-function getCommandFromLabel(label: string, cwd: string): string {
-  const packageManager = getPackageManager(cwd);
-
-  switch (label) {
-    case VersionWizardScriptsCommandConstant.PATCH:
-      return VersionWizardScriptsCommandConstant.PATCH_CMD(packageManager);
-    case VersionWizardScriptsCommandConstant.MINOR:
-      return VersionWizardScriptsCommandConstant.MINOR_CMD(packageManager);
-    case VersionWizardScriptsCommandConstant.MAJOR:
-      return VersionWizardScriptsCommandConstant.MAJOR_CMD(packageManager);
-    case VersionWizardScriptsCommandConstant.PRERELEASE:
-      return VersionWizardScriptsCommandConstant.PRERELEASE_CMD(packageManager);
-    case VersionWizardScriptsCommandConstant.PREPATCH:
-      return VersionWizardScriptsCommandConstant.PREPATCH_CMD(packageManager);
-    case VersionWizardScriptsCommandConstant.PREMINOR:
-      return VersionWizardScriptsCommandConstant.PREMINOR_CMD(packageManager);
-    case VersionWizardScriptsCommandConstant.PREMAJOR:
-      return VersionWizardScriptsCommandConstant.PREMAJOR_CMD(packageManager);
-    default:
-      return '';
-  }
-}
