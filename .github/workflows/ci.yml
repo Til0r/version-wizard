@@ -1,0 +1,82 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.os }}, pnpm ${{ matrix.pnpm }}, Yarn ${{ matrix.yarn }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        pnpm: [latest]
+        yarn: ['1', '4']
+        include:
+          - os: ubuntu-latest
+            pnpm: '9'
+            yarn: '1'
+    env:
+      # A missing package manager must fail the run, not be skipped.
+      VW_REQUIRE_MANAGERS: npm,pnpm,yarn
+      COREPACK_ENABLE_STRICT: '0'
+      # Yarn 2+ refuses to update lockfiles on CI by default, and the tests create their own.
+      YARN_ENABLE_IMMUTABLE_INSTALLS: 'false'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install pnpm and Yarn
+        shell: bash
+        run: |
+          # --force replaces the Yarn that runner images already ship.
+          npm install --global --force pnpm@${{ matrix.pnpm }}
+          if [ "${{ matrix.yarn }}" = "1" ]; then
+            npm install --global --force yarn@1
+          else
+            npm install --global --force @yarnpkg/cli-dist@${{ matrix.yarn }}
+          fi
+          # Fail here rather than test the wrong version without noticing.
+          echo "yarn $(yarn --version), pnpm $(pnpm --version)"
+          [[ "$(yarn --version)" == ${{ matrix.yarn }}.* ]]
+          if [ "${{ matrix.pnpm }}" != "latest" ]; then
+            [[ "$(pnpm --version)" == ${{ matrix.pnpm }}.* ]]
+          fi
+      - run: npm ci
+      - run: npm test
+
+  vscode:
+    name: VS Code ${{ matrix.vscode }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        vscode: [stable]
+        include:
+          # The oldest version allowed by "engines" in package.json.
+          - os: ubuntu-latest
+            vscode: 1.90.0
+    env:
+      VSCODE_VERSION: ${{ matrix.vscode }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Run in a virtual display
+        if: runner.os == 'Linux'
+        run: xvfb-run -a npm run test:vscode
+      - name: Run
+        if: runner.os != 'Linux'
+        run: npm run test:vscode
