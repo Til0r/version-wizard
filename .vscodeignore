@@ -1,11 +1,18 @@
+# Only the compiled extension, its runtime dependency and the listing assets are shipped.
 .vscode/**
 .vscode-test/**
-node_modules/**
+.husky/**
+.github/**
 src/**
+out/test/**
+resources/readme/**
+resources/icon.svg
 .gitignore
-.yarnrc
-vsc-extension-quickstart.md
-**/tsconfig.json
-**/.eslintrc.json
+.eslintrc.json
+.prettierrc
+.prettierignore
+tsconfig.json
+package-lock.json
 **/*.map
 **/*.ts
+**/*.vsix
