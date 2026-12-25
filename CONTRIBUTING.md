@@ -1,49 +1,49 @@
 # Contributing to Version Wizard
 
-First off, thanks for taking the time to contribute! ❤️
+Thanks for taking the time to contribute! ❤️
 
-> And if you like the project, but just don't have time to contribute, that's fine. There are other easy ways to support the project and show your appreciation, which we would also be very happy about:
->
-> - Star the project
-> - Tweet about it
-> - Refer this project in your project's readme
-> - Mention the project at local meetups and tell your friends/colleagues
+If you like the project but can't contribute code, a star or a mention to a colleague helps too.
 
-## Table of Contents
+## Development
 
-1. [Getting Started](#getting-started)
-2. [Code Style](#code-style)
-3. [Reporting Issues](#reporting-issues)
-4. [Pull Request Guidelines](#pull-request-guidelines)
-5. [Code of Conduct](#code-of-conduct)
-6. [License](#license)
+```bash
+npm install
+npm test             # compile, lint, and run full releases against temporary git repositories
+npm run test:vscode  # the same flow inside a real VS Code (downloads it on first run, needs Node 22+)
+```
 
-## Getting Started
+Press `F5` in VS Code to try your changes in an Extension Development Host.
 
-1. Fork the repository
-2. Clone the forked repository to your local
-3. Create a new branch for your changes
-4. Make your changes and commit them (Follow the [Commit Message Guidelines](https://github.com/angular/angular/blob/22b96b9/CONTRIBUTING.md#-commit-message-guidelines))
-5. Push your changes to your fork
-6. Open a pull request on the main repository.
+`npm test` also covers pnpm and Yarn when they are on your `PATH`. Set `VSCODE_VERSION` to run `test:vscode` on a specific version.
 
-## Code Style
+GitHub Actions runs both on Linux, macOS and Windows for every pull request.
 
-- Follow the existing code style.
-- Use clear and descriptive variable and function names.
-- Keep code modular and DRY (Don't Repeat Yourself).
+| Path                       | Contents                                                                |
+| -------------------------- | ----------------------------------------------------------------------- |
+| `src/core/`                | Versions, package managers, git, AI prompts and the release. No VS Code |
+| `src/vw-language-model.ts` | Talks to the VS Code language model                                     |
+| `src/vw-release-flow.ts`   | Pickers and confirmation                                                |
+| `src/vw-tree-provider.ts`  | The Explorer view                                                       |
+| `src/vw-task-runner.ts`    | Runs each release step as a VS Code task                                |
 
-## Reporting Issues
+## Pull requests
 
-If you encounter any issues or have suggestions, please open an issue on the [issue tracker](https://github.com/Til0r/version-wizard/issues).
+1. Fork the repository and create a branch.
+2. Follow the [commit message guidelines](https://github.com/angular/angular/blob/22b96b9/CONTRIBUTING.md#-commit-message-guidelines).
+3. Make sure `npm test` passes and add a test for new behaviour.
+4. Describe the change and reference related issues.
+5. Squash your commits before merging.
 
-## Pull Request Guidelines
+`CHANGELOG.md` is generated. Maintainers refresh it with `npm run changelog`.
 
-- Include a clear and concise description of your changes in the pull request.
-- Reference any relevant issues.
-- Make sure your code passes all tests.
-- Squash your commits before merging.
+## Reporting issues
 
-## Code of Conduct
+Open one on the [issue tracker](https://github.com/Til0r/version-wizard/issues).
 
-Please read [CODE OF CONDUCT](https://github.com/Til0r/version-wizard/blob/master/CODE_OF_CONDUCT.md) so that you can understand what actions will and will not be tolerated.
+## Code of conduct
+
+Please read the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+## License
+
+Contributions are released under the [MIT License](LICENSE).

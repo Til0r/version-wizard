@@ -1,67 +1,141 @@
-# <img src="./resources/icon.png" width="50"> Version Wizard
+# <img src="./resources/icon.png" width="40" alt=""> Version Wizard
 
-
-![VS Code Extension](https://img.shields.io/visual-studio-marketplace/v/til0r.version-wizard?label=VSCode%20Marketplace)
+![Marketplace version](https://img.shields.io/visual-studio-marketplace/v/til0r.version-wizard?label=Marketplace)
 ![Downloads](https://img.shields.io/visual-studio-marketplace/d/til0r.version-wizard?color=blue&label=Downloads)
 ![License](https://img.shields.io/github/license/til0r/version-wizard)
 
+Release an npm, pnpm or Yarn project from the VS Code Explorer. Pick a version bump, optionally run a build, and Version Wizard commits, tags and pushes for you. It can also [ask a language model](#ai-help-optional) to suggest the bump and draft the release notes.
 
-Tired of the repetitive task of tagging and manually selecting build scripts for your projects in Visual Studio Code? Meet Version Wizard, the extension that simplifies project management and gives you full control over your build process.
+![A release finishing in VS Code, with the Version Wizard view on the left and the git output in the terminal](./resources/readme/release.png)
 
-## Key Features
+## Quick start
 
-- **Effortless Project Tagging**: Version Wizard makes project tagging a breeze. Simply open your project, head to the explorer section, and click the play button to start the tagging process.
+1. Install [Version Wizard from the Marketplace](https://marketplace.visualstudio.com/items?itemName=til0r.version-wizard).
+2. Open a folder that has a `package.json` with a `version`, a lockfile and a git remote.
+3. In the Explorer, open **Version Wizard** and click a release type.
 
-- **Flexible Package Manager Support**: Whether you use Yarn, npm, or pnpm, Version Wizard automatically adapts to your preferred package manager, ensuring compatibility with your development setup.
+You can also run **Version Wizard: Release a New Version** from the Command Palette.
 
-- **Custom Build Script Selection**: With Version Wizard, you have the power to define and write your build scripts in your project's package.json. Then, when it's time to build, use the quick pick feature to select the desired script, tailored to your project's unique needs.
+## The view
 
-- **Manage Single Projects and Workspaces**: Whether you're working on a single project or overseeing an entire workspace, Version Wizard provides a unified solution for tagging and build script selection, streamlining your workflow.
+Each row shows the version you will get before you click it.
 
-## Getting Started
+<img src="./resources/readme/view.png" width="340" alt="Release and pre-release rows, each with the resulting version">
 
-1. **Install Version Wizard**: Visit the Visual Studio Code Marketplace and install Version Wizard to streamline your project management and build process.
+| Type         | From `2.4.1` | Use it for                            |
+| ------------ | ------------ | ------------------------------------- |
+| `patch`      | `2.4.2`      | Bug fixes                             |
+| `minor`      | `2.5.0`      | New features, backwards compatible    |
+| `major`      | `3.0.0`      | Breaking changes                      |
+| `prerelease` | `2.4.2-rc.0` | The next pre-release of the same line |
+| `prepatch`   | `2.4.2-rc.0` | First pre-release of a patch          |
+| `preminor`   | `2.5.0-rc.0` | First pre-release of a minor          |
+| `premajor`   | `3.0.0-rc.0` | First pre-release of a major          |
 
-2. **Open Your Project or Workspace**: Launch Visual Studio Code and open the project or workspace where you want to implement Version Wizard.
+In a multi-root workspace every project gets its own row, with its version and package manager.
 
-3. **Navigate to Explorer Section**: In Visual Studio Code, head to the explorer section.
+## What happens when you release
 
-4. **Initiate Tagging Process**: Click the play button to initiate the tagging process seamlessly. This step is crucial for Version Wizard to enhance your project management.
+1. For pre-releases, you pick an identifier such as `rc`, or type a new one like `beta`. It is remembered.
+2. If `package.json` has scripts that mention `build`, you choose one or skip.
 
-5. **Define Build Scripts**: In your project's package.json, define and write your custom build scripts. This empowers you to tailor the build process according to your project's specific needs.
+   <img src="./resources/readme/build.png" width="600" alt="Choosing a build script">
 
-6. **Utilize Quick Pick Feature**: When it's time to build, leverage the quick pick feature provided by Version Wizard. This feature allows you to conveniently select the desired build script, ensuring a smooth and customized build experience.
+3. A summary shows the old and new version. Nothing has changed yet.
 
+   <img src="./resources/readme/confirm.png" width="420" alt="Confirmation dialog before the release">
 
+4. Version Wizard then runs these steps, and stops at the first one that fails. Their output shows in the terminal panel.
 
-## Demo
+   | Step        | Command                                  |
+   | ----------- | ---------------------------------------- |
+   | Fetch       | `git fetch`, then stop if you are behind |
+   | Bump        | your package manager's `version` command |
+   | Build       | `<pm> run <script>`, if you chose one    |
+   | Stage       | `git add .`                              |
+   | Commit      | `git commit` with the recap below        |
+   | Push branch | `git push`                               |
+   | Tag         | `git tag 2.5.0`                          |
+   | Push tag    | `git push <remote> 2.5.0`                |
 
-### Generate new tag version with build
+> [!IMPORTANT] > `git add .` puts **every uncommitted change in the project folder** into the release commit. The summary tells you how many there are. Commit or stash anything you want to keep out.
 
-![Versioning With Build](./resources/readme/tag_version_with_build.gif)
+### Release commit
 
-### Generate new tag version without build
+```text
+feat: Release new version 2.5.0
 
-![Versioning Without Build](./resources/readme/tag_version_without_build.gif)
+Recap since 2.4.1
 
-### Add new preid to history
+- fix: keep the session after refresh
+- feat: add export to CSV
+```
 
-![Add New Preid and Versioning](./resources/readme/tag_version_preid.gif)
+Tags have no `v` prefix.
 
-### Remove list preid
+## AI help (optional)
 
-![Remove List Preid](./resources/readme/remove_list_preid.png)
+Turn on `versionWizard.ai.enabled` to get help from a language model that is already available in VS Code, such as GitHub Copilot. There are no API keys to set up, and VS Code asks for your consent the first time.
 
-## Installation
+- **Suggested bump.** Click the sparkle button in the view, or run the release command from the Command Palette. The list marks the type the model suggests and says why. You still choose.
+- **Release notes.** Before the confirmation, a draft opens in an editor. Change it, use it as it is, or release without it. The text goes into the release commit above the recap.
 
-You can find Version Wizard on [Visual Studio Code Marketplace](https://marketplace.visualstudio.com/items?itemName=til0r.version-wizard).
+> [!NOTE]
+> The model receives the **commit subjects and file names** since the last tag, **including the names of uncommitted and untracked files**. File contents and diffs are never sent. The setting is off by default.
+
+If there is no model, you refuse consent, or the request fails or takes more than 30 seconds, the release carries on without AI. If you asked for release notes and none arrived, the confirmation is shown even with `confirmBeforeRelease` off.
+
+## Package managers
+
+The lockfile decides which one is used. If there are several, the first match in this table wins.
+
+| Lockfile            | Package manager            |
+| ------------------- | -------------------------- |
+| `pnpm-lock.yaml`    | pnpm                       |
+| `yarn.lock`         | Yarn 1 and Yarn 2 or later |
+| `package-lock.json` | npm                        |
+
+## Commands and settings
+
+| Command                       | What it does                                    |
+| ----------------------------- | ----------------------------------------------- |
+| Release a New Version         | Starts a release                                |
+| Release with AI Suggestion    | Same, from the list with the suggested type     |
+| Refresh                       | Reloads the view                                |
+| Reset Pre-release Identifiers | Forgets typed identifiers and goes back to `rc` |
+
+| Setting                              | Default   | What it does                                  |
+| ------------------------------------ | --------- | --------------------------------------------- |
+| `versionWizard.confirmBeforeRelease` | `true`    | Shows the summary before anything changes     |
+| `versionWizard.ai.enabled`           | `false`   | Turns the AI help on                          |
+| `versionWizard.ai.suggestBump`       | `true`    | Marks the suggested release type              |
+| `versionWizard.ai.releaseNotes`      | `true`    | Drafts release notes for you to review        |
+| `versionWizard.ai.language`          | `English` | Language of the notes                         |
+| `versionWizard.ai.instructions`      | empty     | Your own guidance, such as how to group items |
+| `versionWizard.ai.modelFamily`       | empty     | Preferred model, otherwise the first one      |
+
+## Requirements
+
+- VS Code 1.90 or later
+- git, with the current branch tracking a remote branch, pulling from and pushing to the same remote
+- The package manager that matches your lockfile, available on your `PATH`
+
+## Troubleshooting
+
+**The view says there is no releasable project.** Check that `package.json` is at the root of the opened folder, has a valid `version`, and sits next to a lockfile.
+
+**The current branch has no upstream.** Run `git push -u origin <branch>` once.
+
+**The bump, build or commit failed.** `package.json`, `package-lock.json` and what you had staged are restored, so you can fix the problem and release again. Files written by the build stay on disk.
+
+**The branch is behind its remote.** Pull, then release again.
+
+**A push was rejected.** The release commit already exists locally. The error message gives the exact commands to finish once the cause is fixed.
 
 ## Contributing
 
-We welcome contributions! If you have ideas or want to improve Version Wizard, read [CONTRIBUTING](CONTRIBUTING.md)
+See [CONTRIBUTING](CONTRIBUTING.md) to set up the project and run the tests.
 
 ## License
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
-Take charge of your development process and enhance your productivity with Version Wizard. Simplify project management and build script handling like never before!
+[MIT](LICENSE)
