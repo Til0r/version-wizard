@@ -1,7 +1,7 @@
 # <img src="./resources/icon.png" width="40" alt=""> Version Wizard
 
-![Marketplace version](https://img.shields.io/visual-studio-marketplace/v/til0r.version-wizard?label=Marketplace)
-![Downloads](https://img.shields.io/visual-studio-marketplace/d/til0r.version-wizard?color=blue&label=Downloads)
+[![Marketplace version](https://vsmarketplacebadges.dev/version/til0r.version-wizard.svg)](https://marketplace.visualstudio.com/items?itemName=til0r.version-wizard)
+[![Marketplace downloads](https://vsmarketplacebadges.dev/downloads/til0r.version-wizard.svg)](https://marketplace.visualstudio.com/items?itemName=til0r.version-wizard)
 ![License](https://img.shields.io/github/license/til0r/version-wizard)
 
 Release an npm, pnpm or Yarn project from the VS Code Explorer. Pick a version bump, optionally run a build, and Version Wizard commits, tags and pushes for you. It can also [ask a language model](#ai-help-optional) to suggest the bump and draft the release notes.
